@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Calculator</title>
+  <style>
+    /* ---- Reset & Base ---- */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+      padding: 1rem;
+    }
+
+    .calculator {
+      background: #ffffff;
+      border-radius: 1.5rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+      padding: 2rem 2.5rem;
+      max-width: 400px;
+      width: 100%;
+    }
+
+    h1 {
+      text-align: center;
+      font-weight: 600;
+      font-size: 1.75rem;
+      color: #333;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ---- Inputs ---- */
+    .input-group {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .input-group label {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    .input-group input[type="number"] {
+      margin-top: 0.25rem;
+      padding: 0.6rem 0.8rem;
+      font-size: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 0.5rem;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+
+    .input-group input[type="number"]:focus {
+      outline: none;
+      border-color: #0078d4;
+      box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.15);
+    }
+
+    /* ---- Operations ---- */
+    .operations {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .operations button {
+      flex: 1 1 auto;
+      min-width: 3rem;
+      padding: 0.6rem 1rem;
+      font-size: 1.2rem;
+      font-weight: 600;
+      border: 2px solid #0078d4;
+      border-radius: 0.5rem;
+      background: #ffffff;
+      color: #0078d4;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .operations button:hover {
+      background: #0078d4;
+      color: #ffffff;
+    }
+
+    .operations button.active {
+      background: #0078d4;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 120, 212, 0.4);
+    }
+
+    /* ---- Result ---- */
+    .result {
+      text-align: center;
+      padding: 1rem;
+      background: #f0f4f8;
+      border-radius: 0.75rem;
+      min-height: 4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      font-weight: 500;
+      color: #222;
+      margin-bottom: 0.5rem;
+      word-break: break-all;
+    }
+
+    .result.error {
+      color: #d32f2f;
+      font-size: 1rem;
+      font-weight: 400;
+    }
+
+    /* ---- Validation feedback ---- */
+    .validation {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #d32f2f;
+      min-height: 1.2rem;
+    }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 480px) {
+      .calculator {
+        padding: 1.5rem;
+      }
+      .input-group {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="calculator">
+    <h1>Calculator</h1>
+
+    <div class="input-group">
+      <label>
+        First number
+        <input type="number" id="num1" step="any" placeholder="0" />
+      </label>
+      <label>
+        Second number
+        <input type="number" id="num2" step="any" placeholder="0" />
+      </label>
+    </div>
+
+    <div class="operations" role="group" aria-label="Operations">
+      <button id="add" aria-label="Add">+</button>
+      <button id="sub" aria-label="Subtract">−</button>
+      <button id="mul" aria-label="Multiply">×</button>
+      <button id="div" aria-label="Divide">÷</button>
+    </div>
+
+    <div class="result" id="result" aria-live="polite">0</div>
+    <div class="validation" id="validation" aria-live="polite"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // DOM references
+      const num1Input = document.getElementById('num1');
+      const num2Input = document.getElementById('num2');
+      const resultDisplay = document.getElementById('result');
+      const validationDisplay = document.getElementById('validation');
+      const operationButtons = document.querySelectorAll('.operations button');
+
+      // Current selected operation (default: add)
+      let currentOperation = 'add';
+
+      // Highlight active button
+      function setActiveButton(op) {
+        operationButtons.forEach((btn) => {
+          btn.classList.toggle('active', btn.id === op);
+        });
+      }
+
+      // Input validation: parse two numbers, return { a, b } or throw with message
+      function getValidatedInputs() {
+        const rawA = num1Input.value.trim();
+        const rawB = num2Input.value.trim();
+
+        if (rawA === '' || rawB === '') {
+          throw new Error('Both fields must be filled.');
+        }
+
+        const a = Number(rawA);
+        const b = Number(rawB);
+
+        if (!Number.isFinite(a)) {
+          throw new Error('First number is not a valid number.');
+        }
+        if (!Number.isFinite(b)) {
+          throw new Error('Second number is not a valid number.');
+        }
+
+        return { a, b };
+      }
+
+      // Perform calculation and update UI
+      function calculate() {
+        // Clear previous error indicator
+        resultDisplay.classList.remove('error');
+        validationDisplay.textContent = '';
+
+        try {
+          const { a, b } = getValidatedInputs();
+          let result;
+
+          switch (currentOperation) {
+            case 'add':
+              result = a + b;
+              break;
+            case 'sub':
+              result = a - b;
+              break;
+            case 'mul':
+              result = a * b;
+              break;
+            case 'div':
+              if (b === 0) {
+                throw new Error('Division by zero is not allowed.');
+              }
+              result = a / b;
+              break;
+            default:
+              throw new Error('Unknown operation.');
+          }
+
+          // Format result (avoid floating point noise up to 10 decimal places)
+          const formatted = parseFloat(result.toPrecision(10));
+          resultDisplay.textContent = String(formatted);
+        } catch (err) {
+          resultDisplay.textContent = err.message;
+          resultDisplay.classList.add('error');
+          validationDisplay.textContent = err.message;
+        }
+      }
+
+      // Event handlers
+      operationButtons.forEach((btn) => {
+        btn.addEventListener('click', function () {
+          currentOperation = this.id;
+          setActiveButton(this.id);
+          calculate();
+        });
+      });
+
+      // Recalculate on input change
+      num1Input.addEventListener('input', calculate);
+      num2Input.addEventListener('input', calculate);
+
+      // Initialise: set default active and compute with placeholder values (both 0)
+      setActiveButton('add');
+      calculate();
+    })();
+  </script>
+</body>
+</html>
